@@ -1,4 +1,3 @@
-"""Provides the :class:`Arrow <arrow.parser.DateTimeParser>` class, a better way to parse datetime strings."""
 
 import re
 from datetime import datetime, timedelta, timezone
@@ -34,30 +33,11 @@ from arrow.util import next_weekday, normalize_timestamp
 
 
 class ParserError(ValueError):
-    """
-    A custom exception class for handling parsing errors in the parser.
-
-    Notes:
-        This class inherits from the built-in `ValueError` class and is used to raise exceptions
-        when an error occurs during the parsing process.
-    """
 
     pass
 
 
-# Allows for ParserErrors to be propagated from _build_datetime()
-# when day_of_year errors occur.
-# Before this, the ParserErrors were caught by the try/except in
-# _parse_multiformat() and the appropriate error message was not
-# transmitted to the user.
 class ParserMatchError(ParserError):
-    """
-    This class is a subclass of the ParserError class and is used to raise errors that occur during the matching process.
-
-    Notes:
-        This class is part of the Arrow parser and is used to provide error handling when a parsing match fails.
-
-    """
 
     pass
 
@@ -100,28 +80,6 @@ _FORMAT_TYPE = Literal[
 
 
 class _Parts(TypedDict, total=False):
-    """
-    A dictionary that represents different parts of a datetime.
-
-    :class:`_Parts` is a TypedDict that represents various components of a date or time,
-    such as year, month, day, hour, minute, second, microsecond, timestamp, expanded_timestamp, tzinfo,
-    am_pm, day_of_week, and weekdate.
-
-    :ivar year: The year, if present, as an integer.
-    :ivar month: The month, if present, as an integer.
-    :ivar day_of_year: The day of the year, if present, as an integer.
-    :ivar day: The day, if present, as an integer.
-    :ivar hour: The hour, if present, as an integer.
-    :ivar minute: The minute, if present, as an integer.
-    :ivar second: The second, if present, as an integer.
-    :ivar microsecond: The microsecond, if present, as an integer.
-    :ivar timestamp: The timestamp, if present, as a float.
-    :ivar expanded_timestamp: The expanded timestamp, if present, as an integer.
-    :ivar tzinfo: The timezone info, if present, as a :class:`dt_tzinfo` object.
-    :ivar am_pm: The AM/PM indicator, if present, as a string literal "am" or "pm".
-    :ivar day_of_week: The day of the week, if present, as an integer.
-    :ivar weekdate: The week date, if present, as a tuple of three integers or None.
-    """
 
     year: int
     month: int
@@ -140,15 +98,6 @@ class _Parts(TypedDict, total=False):
 
 
 class DateTimeParser:
-    """A :class:`DateTimeParser <arrow.arrow.parser>` object
-
-    Contains the regular expressions and functions to parse and split the input strings into tokens and eventually
-    produce a datetime that is used by :class:`Arrow <arrow.arrow.Arrow>` internally.
-
-    :param locale: the locale string
-    :param cache_size: the size of the LRU cache used for regular expressions. Defaults to 0.
-
-    """
 
     _FORMAT_RE: ClassVar[Pattern[str]] = re.compile(
         r"(YYY?Y?|MM?M?M?|Do|DD?D?D?|d?d?d?d|HH?|hh?|mm?|ss?|S+|ZZ?Z?|a|A|x|X|W)"
@@ -164,8 +113,6 @@ class DateTimeParser:
     _TZ_Z_RE: ClassVar[Pattern[str]] = re.compile(r"([\+\-])(\d{2})(?:(\d{2}))?|Z")
     _TZ_ZZ_RE: ClassVar[Pattern[str]] = re.compile(r"([\+\-])(\d{2})(?:\:(\d{2}))?|Z")
     _TZ_NAME_RE: ClassVar[Pattern[str]] = re.compile(r"\w[\w+\-/]+")
-    # NOTE: timestamps cannot be parsed from natural language strings (by removing the ^...$) because it will
-    # break cases like "15 Jul 2000" and a format list (see issue #447)
     _TIMESTAMP_RE: ClassVar[Pattern[str]] = re.compile(r"^\-?\d+\.?\d+$")
     _TIMESTAMP_EXPANDED_RE: ClassVar[Pattern[str]] = re.compile(r"^\-?\d+$")
     _TIME_RE: ClassVar[Pattern[str]] = re.compile(
@@ -237,8 +184,6 @@ class DateTimeParser:
                 "a": self._generate_choice_re(
                     (self.locale.meridians["am"], self.locale.meridians["pm"])
                 ),
-                # note: 'A' token accepts both 'am/pm' and 'AM/PM' formats to
-                # ensure backwards compatibility of this token
                 "A": self._generate_choice_re(self.locale.meridians.values()),
             }
         )
@@ -247,8 +192,6 @@ class DateTimeParser:
                 self._generate_pattern_re
             )
 
-    # TODO: since we support more than ISO 8601, we should rename this function
-    # IDEA: break into multiple functions
     def parse_iso(
         self, datetime_string: str, normalize_whitespace: bool = False
     ) -> datetime:
@@ -285,8 +228,6 @@ class DateTimeParser:
         has_time = has_space_divider or has_t_divider
         has_tz = False
 
-        # date formats (ISO 8601 and others) to test against
-        # NOTE: YYYYMM is omitted to avoid confusion with YYMMDD (no longer part of ISO 8601, but is still often used)
         formats = [
             "YYYY-MM-DD",
             "YYYY-M-DD",
@@ -341,7 +282,6 @@ class DateTimeParser:
             is_basic_time_format = ":" not in time_parts[0]
             tz_format = "Z"
 
-            # use 'ZZ' token instead since tz offset is present in non-basic format
             if has_tz and ":" in time_parts[1]:
                 tz_format = "ZZ"
 
@@ -364,8 +304,6 @@ class DateTimeParser:
                 formats = [f"{f}T{time_string}" for f in formats]
 
         if has_time and has_tz:
-            # Add "Z" or "ZZ" to the format strings to indicate to
-            # _parse_token() that a timezone needs to be parsed
             formats = [f"{f}{tz_format}" for f in formats]
 
         return self._parse_multiformat(datetime_string, formats)
@@ -448,21 +386,13 @@ class DateTimeParser:
         :rtype: Tuple[List[_FORMAT_TYPE], Pattern[str]]
         :raises ParserError: If an unrecognized token is encountered in the format string.
         """
-        # fmt is a string of tokens like 'YYYY-MM-DD'
-        # we construct a new string by replacing each
-        # token by its pattern:
-        # 'YYYY-MM-DD' -> '(?P<YYYY>\d{4})-(?P<MM>\d{2})-(?P<DD>\d{2})'
         tokens: List[_FORMAT_TYPE] = []
         offset = 0
 
-        # Escape all special RegEx chars
         escaped_fmt = re.escape(fmt)
 
-        # Extract the bracketed expressions to be reinserted later.
         escaped_fmt = re.sub(self._ESCAPE_RE, "#", escaped_fmt)
 
-        # Any number of S is the same as one.
-        # TODO: allow users to specify the number of digits to parse
         escaped_fmt = re.sub(r"S+", "S", escaped_fmt)
 
         escaped_data = re.findall(self._ESCAPE_RE, fmt)
@@ -477,10 +407,6 @@ class DateTimeParser:
                 raise ParserError(f"Unrecognized token {token!r}.")
             input_pattern = f"(?P<{token}>{input_re.pattern})"
             tokens.append(token)
-            # a pattern doesn't have the same length as the token
-            # it replaces! We keep the difference in the offset variable.
-            # This works because the string is scanned left-to-right and matches
-            # are returned in the order found by finditer.
             fmt_pattern = (
                 fmt_pattern[: m.start() + offset]
                 + input_pattern
@@ -491,36 +417,19 @@ class DateTimeParser:
         final_fmt_pattern = ""
         split_fmt = fmt_pattern.split(r"\#")
 
-        # Due to the way Python splits, 'split_fmt' will always be longer
         for i in range(len(split_fmt)):
             final_fmt_pattern += split_fmt[i]
             if i < len(escaped_data):
                 final_fmt_pattern += escaped_data[i][1:-1]
 
-        # Wrap final_fmt_pattern in a custom word boundary to strictly
-        # match the formatting pattern and filter out date and time formats
-        # that include junk such as: blah1998-09-12 blah, blah 1998-09-12blah,
-        # blah1998-09-12blah. The custom word boundary matches every character
-        # that is not a whitespace character to allow for searching for a date
-        # and time string in a natural language sentence. Therefore, searching
-        # for a string of the form YYYY-MM-DD in "blah 1998-09-12 blah" will
-        # work properly.
-        # Certain punctuation before or after the target pattern such as
-        # "1998-09-12," is permitted. For the full list of valid punctuation,
-        # see the documentation.
 
         starting_word_boundary = (
             r"(?<!\S\S)"  # Don't have two consecutive non-whitespace characters. This ensures that we allow cases
-            # like .11.25.2019 but not 1.11.25.2019 (for pattern MM.DD.YYYY)
             r"(?<![^\,\.\;\:\?\!\"\'\`\[\]\{\}\(\)<>\s])"  # This is the list of punctuation that is ok before the
-            # pattern (i.e. "It can't not be these characters before the pattern")
             r"(\b|^)"
-            # The \b is to block cases like 1201912 but allow 201912 for pattern YYYYMM. The ^ was necessary to allow a
-            # negative number through i.e. before epoch numbers
         )
         ending_word_boundary = (
             r"(?=[\,\.\;\:\?\!\"\'\`\[\]\{\}\(\)\<\>]?"  # Positive lookahead stating that these punctuation marks
-            # can appear after the pattern at most 1 time
             r"(?!\S))"  # Don't allow any non-whitespace character after the punctuation
         )
         bounded_fmt_pattern = r"{}{}{}".format(
@@ -616,7 +525,6 @@ class DateTimeParser:
             parts["year"] = 1900 + value if value > 68 else 2000 + value
 
         elif token in ["MMMM", "MMM"]:
-            # FIXME: month_number() is nullable
             parts["month"] = self.locale.month_number(value.lower())  # type: ignore[typeddict-item]
 
         elif token in ["MM", "M"]:
@@ -632,14 +540,12 @@ class DateTimeParser:
             parts["day"] = int(value)
 
         elif token == "dddd":
-            # locale day names are 1-indexed
             day_of_week = [x.lower() for x in self.locale.day_names].index(
                 value.lower()
             )
             parts["day_of_week"] = day_of_week - 1
 
         elif token == "ddd":
-            # locale day abbreviations are 1-indexed
             day_of_week = [x.lower() for x in self.locale.day_abbreviations].index(
                 value.lower()
             )
@@ -655,12 +561,8 @@ class DateTimeParser:
             parts["second"] = int(value)
 
         elif token == "S":
-            # We have the *most significant* digits of an arbitrary-precision integer.
-            # We want the six most significant digits as an integer, rounded.
-            # IDEA: add nanosecond support somehow? Need datetime support for it first.
             value = value.ljust(7, "0")
 
-            # floating-point (IEEE-754) defaults to half-to-even rounding
             seventh_digit = int(value[6])
             if seventh_digit == 5:
                 rounding = int(value[5]) % 2
@@ -710,12 +612,10 @@ class DateTimeParser:
             if weekdate[2] is not None:
                 _day = int(weekdate[2])
             else:
-                # day not given, default to 1
                 _day = 1
 
             date_string = f"{year}-{week}-{_day}"
 
-            #  tokens for ISO 8601 weekdates
             dt = datetime.strptime(date_string, "%G-%V-%u")
 
             parts["year"] = dt.year
@@ -765,16 +665,11 @@ class DateTimeParser:
         day_of_week: Optional[int] = parts.get("day_of_week")
         day = parts.get("day")
 
-        # If day is passed, ignore day of week
         if day_of_week is not None and day is None:
             year = parts.get("year", 1970)
             month = parts.get("month", 1)
             day = 1
 
-            # dddd => first day of week after epoch
-            # dddd YYYY => first day of week in specified year
-            # dddd MM YYYY => first day of week in specified year and month
-            # dddd MM => first day after epoch in specified month
             next_weekday_dt = next_weekday(datetime(year, month, day), day_of_week)
             parts["year"] = next_weekday_dt.year
             parts["month"] = next_weekday_dt.month
@@ -788,7 +683,6 @@ class DateTimeParser:
         elif am_pm == "am" and hour == 12:
             hour = 0
 
-        # Support for midnight at the end of day
         if hour == 24:
             if parts.get("minute", 0) != 0:
                 raise ParserError("Midnight at the end of day must not contain minutes")
@@ -803,7 +697,6 @@ class DateTimeParser:
         else:
             day_increment = 0
 
-        # account for rounding up to 1000000
         microsecond = parts.get("microsecond", 0)
         if microsecond == 1000000:
             microsecond = 0
@@ -860,32 +753,14 @@ class DateTimeParser:
 
         return _datetime
 
-    # generates a capture group of choices separated by an OR operator
     @staticmethod
     def _generate_choice_re(
         choices: Iterable[str], flags: Union[int, re.RegexFlag] = 0
     ) -> Pattern[str]:
-        """
-        Generate a regular expression pattern that matches a choice from an iterable.
-
-        Takes an iterable of strings (`choices`) and returns a compiled regular expression
-        pattern that matches any of the choices. The pattern is created by joining the
-        choices with the '|' (OR) operator, which matches any of the enclosed patterns.
-
-        :param choices: An iterable of strings to match.
-        :type choices: Iterable[str]
-        :param flags: Optional regular expression flags. Default is 0.
-        :type flags: Union[int, re.RegexFlag], optional
-        :returns: A compiled regular expression pattern that matches any of the choices.
-        :rtype: re.Pattern[str]
-        """
-        return re.compile(r"({})".format("|".join(choices)), flags=flags)
+        pass
 
 
 class TzinfoParser:
-    """
-    Parser for timezone information.
-    """
 
     _TZINFO_RE: ClassVar[Pattern[str]] = re.compile(
         r"^(?:\(UTC)*([\+\-])?(\d{2})(?:\:?(\d{2}))?"

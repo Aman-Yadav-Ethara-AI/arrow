@@ -1,9 +1,3 @@
-"""
-Implements the :class:`ArrowFactory <arrow.factory.ArrowFactory>` class,
-providing factory methods for common :class:`Arrow <arrow.arrow.Arrow>`
-construction scenarios.
-
-"""
 
 import calendar
 from datetime import date, datetime, timezone
@@ -19,12 +13,6 @@ from arrow.util import is_timestamp, iso_to_gregorian
 
 
 class ArrowFactory:
-    """A factory for generating :class:`Arrow <arrow.arrow.Arrow>` objects.
-
-    :param type: (optional) the :class:`Arrow <arrow.arrow.Arrow>`-based class to construct from.
-        Defaults to :class:`Arrow <arrow.arrow.Arrow>`.
-
-    """
 
     type: Type[Arrow]
 
@@ -191,15 +179,12 @@ class ArrowFactory:
         tz = kwargs.get("tzinfo", None)
         normalize_whitespace = kwargs.pop("normalize_whitespace", False)
 
-        # if kwargs given, send to constructor unless only tzinfo provided
         if len(kwargs) > 1:
             arg_count = 3
 
-        # tzinfo kwarg is not provided
         if len(kwargs) == 1 and tz is None:
             arg_count = 3
 
-        # () -> now, @ tzinfo or utc
         if arg_count == 0:
             if isinstance(tz, str):
                 tz = parser.TzinfoParser.parse(tz)
@@ -215,43 +200,33 @@ class ArrowFactory:
             if isinstance(arg, Decimal):
                 arg = float(arg)
 
-            # (None) -> raises an exception
             if arg is None:
                 raise TypeError("Cannot parse argument of type None.")
 
-            # try (int, float) -> from timestamp @ tzinfo
             elif not isinstance(arg, str) and is_timestamp(arg):
                 if tz is None:
-                    # set to UTC by default
                     tz = timezone.utc
                 return self.type.fromtimestamp(arg, tzinfo=tz)
 
-            # (Arrow) -> from the object's datetime @ tzinfo
             elif isinstance(arg, Arrow):
                 return self.type.fromdatetime(arg.datetime, tzinfo=tz)
 
-            # (datetime) -> from datetime @ tzinfo
             elif isinstance(arg, datetime):
                 return self.type.fromdatetime(arg, tzinfo=tz)
 
-            # (date) -> from date @ tzinfo
             elif isinstance(arg, date):
                 return self.type.fromdate(arg, tzinfo=tz)
 
-            # (tzinfo) -> now @ tzinfo
             elif isinstance(arg, dt_tzinfo):
                 return self.type.now(tzinfo=arg)
 
-            # (str) -> parse @ tzinfo
             elif isinstance(arg, str):
                 dt = parser.DateTimeParser(locale).parse_iso(arg, normalize_whitespace)
                 return self.type.fromdatetime(dt, tzinfo=tz)
 
-            # (struct_time) -> from struct_time
             elif isinstance(arg, struct_time):
                 return self.type.utcfromtimestamp(calendar.timegm(arg))
 
-            # (iso calendar) -> convert then from date @ tzinfo
             elif isinstance(arg, tuple) and len(arg) == 3:
                 d = iso_to_gregorian(*arg)
                 return self.type.fromdate(d, tzinfo=tz)
@@ -263,7 +238,6 @@ class ArrowFactory:
             arg_1, arg_2 = args[0], args[1]
 
             if isinstance(arg_1, datetime):
-                # (datetime, tzinfo/str) -> fromdatetime @ tzinfo
                 if isinstance(arg_2, (dt_tzinfo, str)):
                     return self.type.fromdatetime(arg_1, tzinfo=arg_2)
                 else:
@@ -272,7 +246,6 @@ class ArrowFactory:
                     )
 
             elif isinstance(arg_1, date):
-                # (date, tzinfo/str) -> fromdate @ tzinfo
                 if isinstance(arg_2, (dt_tzinfo, str)):
                     return self.type.fromdate(arg_1, tzinfo=arg_2)
                 else:
@@ -280,7 +253,6 @@ class ArrowFactory:
                         f"Cannot parse two arguments of types 'date', {type(arg_2)!r}."
                     )
 
-            # (str, format) -> parse @ tzinfo
             elif isinstance(arg_1, str) and isinstance(arg_2, (str, list)):
                 dt = parser.DateTimeParser(locale).parse(
                     args[0], args[1], normalize_whitespace
@@ -292,7 +264,6 @@ class ArrowFactory:
                     f"Cannot parse two arguments of types {type(arg_1)!r} and {type(arg_2)!r}."
                 )
 
-        # 3+ args -> datetime-like via constructor
         else:
             return self.type(*args, **kwargs)
 

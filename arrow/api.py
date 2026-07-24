@@ -1,8 +1,3 @@
-"""
-Provides the default implementation of :class:`ArrowFactory <arrow.factory.ArrowFactory>`
-methods for use as a module API.
-
-"""
 
 from datetime import date, datetime
 from datetime import tzinfo as dt_tzinfo
@@ -13,11 +8,8 @@ from arrow.arrow import TZ_EXPR, Arrow
 from arrow.constants import DEFAULT_LOCALE
 from arrow.factory import ArrowFactory
 
-# internal default factory.
 _factory = ArrowFactory()
 
-# TODO: Use Positional Only Argument (https://www.python.org/dev/peps/pep-0570/)
-#  after Python 3.7 deprecation
 
 
 @overload

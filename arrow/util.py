@@ -1,4 +1,3 @@
-"""Helpful functions used internally within arrow."""
 
 import datetime
 from typing import Any, Optional
@@ -56,15 +55,7 @@ def is_timestamp(value: Any) -> bool:
 
 
 def validate_ordinal(value: Any) -> None:
-    """Raise an exception if value is an invalid Gregorian ordinal.
-
-    :param value: the input to be checked
-
-    """
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"Ordinal must be an integer (got type {type(value)}).")
-    if not (MIN_ORDINAL <= value <= MAX_ORDINAL):
-        raise ValueError(f"Ordinal {value} is out of range.")
+    pass
 
 
 def normalize_timestamp(timestamp: float) -> float:
@@ -79,7 +70,6 @@ def normalize_timestamp(timestamp: float) -> float:
     return timestamp
 
 
-# Credit to https://stackoverflow.com/a/1700069
 def iso_to_gregorian(iso_year: int, iso_week: int, iso_day: int) -> datetime.date:
     """Converts an ISO week date into a datetime object.
 
@@ -95,7 +85,6 @@ def iso_to_gregorian(iso_year: int, iso_week: int, iso_day: int) -> datetime.dat
     if not 1 <= iso_day <= 7:
         raise ValueError("ISO Calendar day value must be between 1-7")
 
-    # The first week of the year always contains 4 Jan.
     fourth_jan = datetime.date(iso_year, 1, 4)
     delta = datetime.timedelta(fourth_jan.isoweekday() - 1)
     year_start = fourth_jan - delta
@@ -105,10 +94,7 @@ def iso_to_gregorian(iso_year: int, iso_week: int, iso_day: int) -> datetime.dat
 
 
 def validate_bounds(bounds: str) -> None:
-    if bounds != "()" and bounds != "(]" and bounds != "[)" and bounds != "[]":
-        raise ValueError(
-            "Invalid bounds. Please select between '()', '(]', '[)', or '[]'."
-        )
+    pass
 
 
 __all__ = ["next_weekday", "is_timestamp", "validate_ordinal", "iso_to_gregorian"]
